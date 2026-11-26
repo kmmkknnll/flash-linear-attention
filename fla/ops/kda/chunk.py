@@ -310,9 +310,17 @@ def chunk_kda(
             Cumulative sequence lengths of shape ``[N+1]`` used for variable-length training,
             consistent with the FlashAttention API. Default: `None`.
         cp_context (FLACPContext, Optional):
-            Context parallel context for distributed training across multiple devices.
-            When provided, ``initial_state`` and ``output_final_state`` are not supported,
-            and ``cu_seqlens`` will be overridden by the context. Default: ``None``.
+            Context parallel context for distributed execution across multiple devices.
+            When provided, `initial_state` is not supported, and `cu_seqlens`
+            will be overridden by the context.
+
+            With `output_final_state=True`, only inference with contiguous
+            layout and a single global sequence is supported.
+            CUDA Graph mode is not supported for CP final-state output.
+
+            Each rank returns its local partition-boundary state.
+            For a single contiguous sequence, only the last rank's state
+            represents the global final state.
         use_graph (bool, Optional):
             Whether to build a fixed-shape varlen chunk list on-device for CUDA or NPU graph capture.
             Forward and backward can then be replayed after only the contents of ``cu_seqlens`` change. Requires:
@@ -339,6 +347,10 @@ def chunk_kda(
             Uses ``cu_seqlens.shape[0] - 1`` when omitted. Default: ``None``.
 
     Returns:
+        With CP and `output_final_state=True`, each rank returns its
+        local partition-boundary state. For contiguous single-sequence
+        CP, only the last rank's state represents the global final state.
+
         - Normal mode (return_intermediate_states=False): A tuple (o, final_state)
             o (torch.Tensor):
                 Outputs of shape ``[B, T, HV, V]``.
@@ -450,8 +462,35 @@ def chunk_kda(
 
     if cp_context is not None:
         assert initial_state is None, "Initial state is not supported for CP"
-        assert output_final_state is False, "Output final state is not supported for CP"
         assert cp_context.cu_seqlens is not None, "cu_seqlens is required for CP"
+
+        if output_final_state:
+            if torch.is_grad_enabled():
+                raise RuntimeError(
+                    "CP final-state output is currently inference-only."
+                )
+
+            if cp_context.layout != "contiguous":
+                raise NotImplementedError(
+                    "CP final-state output currently supports "
+                    "only contiguous layout."
+                )
+
+            if cp_context.num_global_seqs is None:
+                raise ValueError(
+                    "Global sequence count is missing from CP context."
+                )
+
+            if cp_context.num_global_seqs != 1:
+                raise NotImplementedError(
+                    "CP final-state output currently supports "
+                    "only a single global sequence."
+                )
+
+            if use_graph:
+                raise NotImplementedError(
+                    "CP final-state output does not currently support CUDA Graph mode."
+                )
         cu_seqlens = cp_context.cu_seqlens
         if cp_context.cu_seqlens_cpu is not None:
             cu_seqlens_cpu = cp_context.cu_seqlens_cpu

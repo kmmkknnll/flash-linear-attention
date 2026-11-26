@@ -67,6 +67,7 @@ class FLACPContext:
     is_first_by_part: tuple[bool, bool] | None = None
     is_last_by_part: tuple[bool, bool] | None = None
     pre_num_conv_tokens_by_part: tuple[int, int] | None = None
+    num_global_seqs: int | None = None
 
     def __init__(
         self,
@@ -90,6 +91,7 @@ class FLACPContext:
         is_first_by_part: tuple[bool, bool] | None = None,
         is_last_by_part: tuple[bool, bool] | None = None,
         pre_num_conv_tokens_by_part: tuple[int, int] | None = None,
+        num_global_seqs: int | None = None,
         **kwargs,
     ):
         _validate_cp_kwargs(use_tf32x3_affine_chain=use_tf32x3_affine_chain, **kwargs)
@@ -112,6 +114,7 @@ class FLACPContext:
         self.is_first_by_part = is_first_by_part
         self.is_last_by_part = is_last_by_part
         self.pre_num_conv_tokens_by_part = pre_num_conv_tokens_by_part
+        self.num_global_seqs = num_global_seqs
 
     def copy_for_backward(self) -> FLACPContext:
         """Create a copy for backward pass (useful when PP_SIZE > 1)."""
@@ -195,6 +198,8 @@ def get_cp_cu_seqlens(
         cu_seqlens_cpu = cu_seqlens.cpu()
     cu_seqlens_cpu = cu_seqlens_cpu.to(dtype=torch.long)
 
+    num_global_seqs = cu_seqlens_cpu.numel() - 1
+
     # zigzag doubles the number of chain intervals: rank r holds intervals r and 2W-1-r
     total_tokens = cu_seqlens_cpu[-1].item()
     num_parts = world_size if layout == 'contiguous' else 2 * world_size
@@ -219,6 +224,7 @@ def get_cp_cu_seqlens(
             group=group,
             cu_seqlens=cu_seqlens_local.to(device=cu_seqlens.device, non_blocking=True),
             cu_seqlens_cpu=cu_seqlens_local,
+            num_global_seqs=num_global_seqs,
             is_last_rank=is_last_rank,
             pre_num_ranks=pre_num_ranks,
             is_first_rank=is_first_rank,
@@ -262,6 +268,7 @@ def get_cp_cu_seqlens(
         group=group,
         cu_seqlens=cu_seqlens_local.to(device=cu_seqlens.device, non_blocking=True),
         cu_seqlens_cpu=cu_seqlens_local,
+        num_global_seqs=num_global_seqs,
         conv1d_kernel_size=conv1d_kernel_size,
         layout='zigzag',
         part_len=part_len,

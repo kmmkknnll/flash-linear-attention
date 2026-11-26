@@ -58,6 +58,34 @@ def test_get_cp_cu_seqlens_varlen():
     assert not context.is_last_rank
 
 
+@pytest.mark.parametrize('layout', ['contiguous', 'zigzag'])
+@pytest.mark.parametrize(
+    ('global_cu_seqlens', 'expected_num_global_seqs'),
+    [
+        pytest.param([0, 12], 1, id='single-global-sequence'),
+        pytest.param([0, 6, 12], 2, id='two-global-sequences'),
+    ],
+)
+def test_get_cp_cu_seqlens_num_global_seqs(
+        layout: str,
+        global_cu_seqlens: list[int],
+        expected_num_global_seqs: int,
+):
+    cu_seqlens = torch.tensor(global_cu_seqlens, dtype=torch.long)
+
+    for rank in range(2):
+        cp_context = get_cp_cu_seqlens(
+            cu_seqlens=cu_seqlens,
+            world_size=2,
+            rank=rank,
+            layout=layout,
+        )
+
+        assert cp_context.num_global_seqs == expected_num_global_seqs
+
+
+
+
 @pytest.mark.parametrize('use_tf32x3', [False, True])
 def test_precision_keyword(use_tf32x3: bool, monkeypatch):
     monkeypatch.setattr(context.dist, 'get_world_size', lambda group: 2)
