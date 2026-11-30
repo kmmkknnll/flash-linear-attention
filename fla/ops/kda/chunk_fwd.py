@@ -41,6 +41,8 @@ def chunk_kda_fwd(
     cp_context: FLACPContext | None = None,
     use_graph: bool = False,
     chunk_offsets: torch.LongTensor | None = None,
+    wu_BK: int = 64,
+    wu_BV: int = 64,
 ):
     # Apply gate activation
     g_org = None
@@ -81,6 +83,8 @@ def chunk_kda_fwd(
         safe_gate=safe_gate,
         disable_recompute=disable_recompute,
         use_graph=use_graph,
+        wu_BK=wu_BK,
+        wu_BV=wu_BV,
     )
 
     if cp_context is not None:

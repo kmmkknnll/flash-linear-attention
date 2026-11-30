@@ -813,6 +813,8 @@ def chunk_kda_fwd_intra(
     lower_bound: float | None = None,
     disable_recompute: bool = False,
     use_graph: bool = False,
+    wu_BK: int = 64,
+    wu_BV: int = 64,
 ):
     """Compute intra-chunk factors and solve the triangular KDA system.
 
@@ -938,6 +940,8 @@ def chunk_kda_fwd_intra(
         cu_seqlens=cu_seqlens,
         chunk_indices=chunk_indices,
         use_graph=use_graph,
+        BK=wu_BK,
+        BV=wu_BV,
     )
     return w, u, qg, kg, Aqk, Akk
 
