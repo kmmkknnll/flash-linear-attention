@@ -231,7 +231,10 @@ def write_metadata(csv_path: Path, args: argparse.Namespace, device: torch.devic
         "triton": __import__("triton").__version__,
         "cuda_runtime": torch.version.cuda,
         "gpu": torch.cuda.get_device_name(device),
-        "wu_kernel_config_for_tile_only_sweep": {"num_warps": 4, "num_stages": 3},
+        "wu_kernel_autotune_candidates": {
+            "num_warps": [2, 4, 8],
+            "num_stages": [2, 3, 4],
+        },
         "arguments": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
         "workloads": WORKLOADS,
     }
@@ -295,7 +298,7 @@ def main() -> None:
 
                     row = {
                         "workload": workload, **spec, "chunk_size": args.chunk_size, "dtype": args.dtype,
-                        "BK": bk, "BV": bv, "num_warps": 4, "num_stages": 3, "median_ms": f"{median_ms:.6f}",
+                        "BK": bk, "BV": bv, "num_warps": "", "num_stages": "", "median_ms": f"{median_ms:.6f}",
                         "mean_ms": f"{mean_ms:.6f}", "min_ms": f"{min_ms:.6f}",
                         "warmup": args.warmup, "repeats": args.repeats, "iters": args.iters,
                         "correctness": correctness,
